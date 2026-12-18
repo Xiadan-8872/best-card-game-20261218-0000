@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ember Court — a duel of suits</title>
+<meta name="description" content="Ember Court: a trick-taking card duel against three rivals. Follow suit, husband your Embers, and kindle upsets with humble cards.">
+<style>
+  :root{
+    --felt:#14532d; --felt-dark:#0b3520; --gold:#e8b64c; --gold-soft:#f3d489;
+    --ink:#1c1917; --paper:#fdf8ec; --red:#b91c1c; --panel:rgba(8,30,18,.72);
+    --card-w:86px; --card-h:124px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html,body{height:100%}
+  body{
+    font-family:Georgia,'Iowan Old Style','Times New Roman',serif;
+    background:
+      radial-gradient(1200px 700px at 50% 38%, #1d6a3c 0%, var(--felt) 46%, var(--felt-dark) 100%);
+    color:var(--paper); overflow:hidden; user-select:none;
+  }
+  body::before{ /* felt grain */
+    content:""; position:fixed; inset:0; pointer-events:none; opacity:.16;
+    background-image:radial-gradient(rgba(255,255,255,.35) .6px, transparent .7px);
+    background-size:5px 5px;
+  }
+  #app{position:relative; height:100%; display:flex; flex-direction:column}
+  /* ---------- top bar ---------- */
+  #topbar{
+    display:flex; align-items:center; gap:14px; padding:10px 18px;
+    background:linear-gradient(180deg, rgba(0,0,0,.42), rgba(0,0,0,0));
+  }
+  #topbar h1{font-size:24px; letter-spacing:.14em; color:var(--gold-soft);
+    text-shadow:0 2px 10px rgba(0,0,0,.55); font-variant:small-caps}
+  #topbar .flame{color:var(--gold); font-size:22px}
+  .spacer{flex:1}
+  .chip{
+    background:var(--panel); border:1px solid rgba(232,182,76,.45); border-radius:999px;
+    padding:5px 13px; font-size:14px; letter-spacing:.04em; white-space:nowrap;
+  }
+  .chip b{color:var(--gold-soft)}
+  button{
+    font-family:inherit; cursor:pointer; border-radius:999px; border:1px solid rgba(232,182,76,.6);
+    background:linear-gradient(180deg,#7c2d12,#5b2108); color:#ffe9bd;
+    padding:7px 16px; font-size:14px; letter-spacing:.05em;
+    box-shadow:0 3px 10px rgba(0,0,0,.4); transition:transform .12s, filter .12s;
+  }
+  button:hover{filter:brightness(1.18); transform:translateY(-1px)}
+  button:active{transform:translateY(1px)}
+  button.ghost{background:rgba(0,0,0,.35)}
+  /* ---------- table ---------- */
+  #table{flex:1; position:relative; display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:2px 12px 16px}
+  .hand{display:flex; justify-content:center; align-items:flex-end; min-height:var(--card-h)}
+  #rival-hand{align-items:flex-start; min-height:96px}
+  #rival-hand .card{width:62px; height:90px; margin:0 -14px}
+  #player-hand .card{margin:0 -13px}
+  #player-hand{min-height:134px; align-items:flex-start; padding-top:10px}
+  /* ---------- cards ---------- */
+  .card{
+    position:relative; width:var(--card-w); height:var(--card-h); flex:0 0 auto;
+    background:linear-gradient(160deg,#fffdf4, var(--paper) 55%, #f1e4c3);
+    border-radius:9px; border:1px solid #c9b586;
+    box-shadow:0 6px 16px rgba(0,0,0,.45), inset 0 0 0 3px rgba(255,255,255,.65);
+    color:var(--ink); transition:transform .18s ease, box-shadow .18s ease, filter .18s ease;
+  }
+  .card.red{color:var(--red)}
+  .card .corner{position:absolute; font-weight:700; line-height:1; text-align:center}
+  .card .corner .r{font-size:19px; display:block}
+  .card .corner .s{font-size:15px; display:block; margin-top:1px}
+  .card .corner.tl{top:6px; left:7px}
+  .card .corner.br{bottom:6px; right:7px; transform:rotate(180deg)}
+  .card .pip{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:52px; opacity:.92; text-shadow:0 1px 0 rgba(255,255,255,.7);
+  }
+  .card.court .pip{
+    font-size:44px; font-weight:700; font-variant:small-caps;
+    width:52px; height:70px; margin:auto; border-radius:8px;
+    background:radial-gradient(circle at 50% 32%, rgba(232,182,76,.5), rgba(124,45,18,.28));
+    border:1px solid rgba(146,64,14,.45);
+  }
+  .card.ember{box-shadow:0 6px 18px rgba(0,0,0,.5), 0 0 0 2px var(--gold), 0 0 16px rgba(232,182,76,.55)}
+  .card .ember-tag{
+    position:absolute; top:-9px; right:-6px; font-size:15px; filter:drop-shadow(0 1px 2px rgba(0,0,0,.6));
+  }
+  .card.back{
+    background:
+      repeating-linear-gradient(45deg, rgba(232,182,76,.25) 0 6px, transparent 6px 12px),
+      repeating-linear-gradient(-45deg, rgba(232,182,76,.25) 0 6px, transparent 6px 12px),
+      linear-gradient(160deg,#7f1d1d,#450a0a);
+    border-color:#991b1b;
+  }
+  .card.back::after{
+    content:"✦"; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    color:var(--gold-soft); font-size:30px; text-shadow:0 0 12px rgba(232,182,76,.8);
+  }
+  #player-hand .card.playable{cursor:pointer}
+  #player-hand .card.playable:hover{transform:translateY(-22px) rotate(-1deg); z-index:5;
+    box-shadow:0 16px 26px rgba(0,0,0,.5), 0 0 0 2px var(--gold-soft)}
+  #player-hand .card.dim{filter:brightness(.62) saturate(.6)}
+  #player-hand .card.shake{animation:shake .32s ease}
+  @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .deal-in{animation:dealIn .45s cubic-bezier(.2,.9,.3,1.2) both}
+  @keyframes dealIn{from{transform:translateY(46px) rotate(6deg); opacity:0}to{transform:none; opacity:1}}
+  /* ---------- centre ---------- */
+  #centre{display:flex; align-items:center; gap:34px; min-height:148px}
+  #trick{display:flex; gap:26px; align-items:center; min-width:220px; justify-content:center}
+  #trick .slot{width:var(--card-w); height:var(--card-h); border-radius:9px;
+    border:2px dashed rgba(253,248,236,.28); display:flex; align-items:center; justify-content:center;
+    color:rgba(253,248,236,.45); font-size:13px; letter-spacing:.08em}
+  #trick .card{animation:playIn .34s cubic-bezier(.2,.9,.3,1.25) both}
+  #trick .card.from-rival{animation-name:playInRival}
+  @keyframes playIn{from{transform:translateY(90px) rotate(-7deg) scale(.85); opacity:0}to{transform:none; opacity:1}}
+  @keyframes playInRival{from{transform:translateY(-90px) rotate(7deg) scale(.85); opacity:0}to{transform:none; opacity:1}}
+  #trick.collect-player .card{animation:collectP .55s ease both}
+  #trick.collect-rival .card{animation:collectR .55s ease both}
+  @keyframes collectP{to{transform:translateY(150px) scale(.6); opacity:0}}
+  @keyframes collectR{to{transform:translateY(-150px) scale(.6); opacity:0}}
+  .side-panel{
+    background:var(--panel); border:1px solid rgba(232,182,76,.4); border-radius:14px;
+    padding:12px 16px; min-width:168px; text-align:center; backdrop-filter:blur(3px);
+  }
+  .side-panel .who{font-variant:small-caps; letter-spacing:.1em; font-size:15px; color:var(--gold-soft)}
+  .side-panel .score{font-size:40px; font-weight:700; line-height:1.05}
+  .side-panel .sub{font-size:12.5px; opacity:.85; letter-spacing:.03em}
+  .side-panel.active{border-color:var(--gold); box-shadow:0 0 18px rgba(232,182,76,.35)}
+  #trump-box{text-align:center}
+  #trump-box .lbl{font-size:12px; letter-spacing:.22em; opacity:.85; margin-bottom:6px}
+  #trump-card{margin:0 auto; width:64px; height:92px}
+  #trump-card .card{width:64px; height:92px}
+  #trump-card .pip{font-size:38px}
+  #trump-card .corner .r{font-size:15px}
+  #message{
+    min-height:30px; text-align:center; font-size:19px; font-style:italic;
+    color:#fff7e0; text-shadow:0 2px 8px rgba(0,0,0,.6); padding:0 16px;
+  }
+  #message .kindle{color:var(--gold); font-style:normal; font-weight:700}
+  /* ---------- overlays ---------- */
+  .overlay{
+    position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    background:rgba(4,18,10,.66); backdrop-filter:blur(3px); z-index:20; padding:18px;
+  }
+  .overlay.hidden{display:none}
+  .sheet{
+    max-width:640px; width:100%; max-height:92vh; overflow:auto;
+    background:linear-gradient(170deg,#fffaf0,#f6ead0); color:var(--ink);
+    border-radius:18px; border:2px solid var(--gold); padding:30px 36px;
+    box-shadow:0 30px 70px rgba(0,0,0,.6); text-align:center;
+  }
+  .sheet h2{font-variant:small-caps; letter-spacing:.12em; font-size:38px; color:#7c2d12}
+  .sheet h3{font-variant:small-caps; letter-spacing:.1em; margin:16px 0 6px; color:#7c2d12}
+  .sheet p{line-height:1.5; margin:8px 0; font-size:16px}
+  .sheet .suits{font-size:26px; letter-spacing:.35em; margin:6px 0 2px}
+  .sheet .suits .red{color:var(--red)}
+  .rules{text-align:left; margin:10px auto 4px; max-width:520px; line-height:1.55; font-size:15.5px}
+  .rules li{margin:5px 0 5px 20px}
+  .ladder{display:flex; gap:12px; justify-content:center; margin:14px 0 6px; flex-wrap:wrap}
+  .rival-card{
+    flex:1 1 150px; border:1px solid #d6c08a; border-radius:12px; padding:12px 10px;
+    background:rgba(255,255,255,.55);
+  }
+  .rival-card .face{font-size:34px}
+  .rival-card .name{font-weight:700; font-variant:small-caps; letter-spacing:.04em}
+  .rival-card .title{font-size:12.5px; color:#92400e; letter-spacing:.06em}
+  .rival-card .blurb{font-size:13px; line-height:1.4; margin-top:5px}
+  .rival-card.beaten{opacity:.55}
+  .rival-card.beaten .name::after{content:" ✓"; color:#15803d}
+  .rival-card.next{border-color:#b45309; box-shadow:0 0 0 2px rgba(232,182,76,.7)}
+  .big-btn{font-size:19px; padding:12px 34px; margin-top:16px}
+  .stats{display:flex; gap:22px; justify-content:center; margin:14px 0 4px; flex-wrap:wrap}
+  .stats .stat .n{font-size:30px; font-weight:700; color:#7c2d12}
+  .stats .stat .l{font-size:12px; letter-spacing:.1em; text-transform:uppercase; opacity:.75}
+  @media (max-width:760px){
+    :root{--card-w:62px; --card-h:90px}
+    #player-hand .card{margin:0 -12px}
+    .side-panel{min-width:118px; padding:8px 10px}
+    .side-panel .score{font-size:28px}
+    #centre{gap:14px}
+    #topbar h1{font-size:18px}
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <span class="flame">🔥</span><h1>Ember Court</h1>
+    <span class="chip" id="round-chip">Round 1</span>
+    <span class="chip" id="seed-chip" title="Same seed, same duel">seed —</span>
+    <div class="spacer"></div>
+    <button class="ghost" id="sound-btn" title="Toggle sound">🔊 Sound</button>
+    <button class="ghost" id="rules-btn">Rules</button>
+    <button id="new-btn">New duel</button>
+  </div>
+
+  <div id="table">
+    <div class="hand" id="rival-hand" aria-label="Rival's hand"></div>
+
+    <div id="centre">
+      <div class="side-panel" id="rival-panel">
+        <div class="who" id="rival-name">Rival</div>
+        <div class="score" id="rival-score">0</div>
+        <div class="sub" id="rival-sub">first to 50</div>
+      </div>
+
+      <div id="trick">
+        <div class="slot" id="slot-lead">lead</div>
+        <div class="slot" id="slot-follow">answer</div>
+      </div>
+
+      <div>
+        <div id="trump-box">
+          <div class="lbl">EMBER SUIT</div>
+          <div id="trump-card"></div>
+          <div class="sub" id="trump-name" style="margin-top:6px;font-size:13px"></div>
+        </div>
+        <div class="side-panel" id="player-panel" style="margin-top:14px">
+          <div class="who">You</div>
+          <div class="score" id="player-score">0</div>
+          <div class="sub" id="player-sub">first to 50</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="message">Welcome to the court.</div>
+    <div class="hand" id="player-hand" aria-label="Your hand"></div>
+  </div>
+</div>
+
+<div class="overlay" id="menu-overlay">
+  <div class="sheet">
+    <div class="suits">♠ <span class="red">♥</span> <span class="red">♦</span> ♣</div>
+    <h2>Ember Court</h2>
+    <p><i>A duel of suits for two.</i> Outwit three rivals at the trick-taking
+       table — husband your Embers, capture the court, and kindle upsets
+       with humble cards.</p>
+    <ul class="rules">
+      <li>Ten cards each. A flipped card names the <b>Ember (trump) suit</b> 🔥.</li>
+      <li><b>Follow the led suit</b> if you can. Highest Ember wins the trick,
+          else the highest card of the led suit. The winner leads next.</li>
+      <li>Each trick scores <b>1 point</b> plus court points captured:
+          <b>A = 3, K = 2, Q = 1, J = 1</b>.</li>
+      <li>Win a trick with a card of <b>7 or lower</b> to <b>kindle +2 bonus</b> —
+          the court's favourite upset.</li>
+      <li>First to <b>50 points</b> takes the match. Beat all three rivals
+          to claim the Ember Crown.</li>
+    </ul>
+    <div class="ladder" id="ladder"></div>
+    <button class="big-btn" id="start-btn">Begin the duel</button>
+    <p style="font-size:13px;opacity:.75">Tip: add <code>?seed=anything</code> to the
+       address for a reproducible duel.</p>
+  </div>
+</div>
+
+<div class="overlay hidden" id="end-overlay">
+  <div class="sheet">
+    <div class="suits" id="end-suits">♠ <span class="red">♥</span> <span class="red">♦</span> ♣</div>
+    <h2 id="end-title">Victory</h2>
+    <p id="end-text"></p>
+    <div class="stats" id="end-stats"></div>
+    <button class="big-btn" id="end-btn">Continue</button>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
